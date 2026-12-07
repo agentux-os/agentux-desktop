@@ -110,6 +110,122 @@ aux bus-stdio --standalone [--project <dir>] [--role <r>]   # the same on an in-
 
 `aux bus-stdio` is the stdio MCP server harnesses launch to reach the bus: `agentuxd` passes it in ACP `session/new` with the session's token in its environment (not on the command line, where other local users could read it), and it forwards each tool call to the daemon (see the [`agentux-bus` README](crates/agentux-bus/README.md#transport-and-the-daemon-bridge)).
 
+## Agent sandbox
+
+Agent sessions can run in a Bubblewrap sandbox ([ADR 0023](https://github.com/agentux-os/agentux/blob/main/docs/adr/0023-agent-session-sandbox.md), as amended by [ADR 0024](https://github.com/agentux-os/agentux/blob/main/docs/adr/0024-agent-sandbox-security-boundaries.md)). A project opts in:
+
+```yaml
+isolation:
+  agents:
+    mode: bubblewrap   # none | bubblewrap
+    network: outbound  # outbound (default) | none
+```
+
+**Who decides.** In this order:
+1. A machine can require the sandbox for every session in `/etc/agentux/node-policy.yaml` (`agents: { isolation: required }`). This wins over a project's `mode: none`.
+2. Otherwise the project's `mode` decides.
+3. A project that doesn't set `mode` runs on the host, except for runs started from AgentUX Command, which get the sandbox.
+
+`aux node status` shows the machine's setting. A run records the weakest isolation any of its sessions had: `aux ps` shows `host` or `sandbox` under AGENTS, its JSON and `runs.get` carry `agentIsolation` (`mode`, `network`, `source`), and so do its AUXP `run.*` events.
+
+A sandboxed session sees:
+
+- **The system** read-only, and a private `/tmp` and `/run`.
+- **An empty home**, holding only:
+  - the run's worktree;
+  - the repository's git directory, with `hooks/` and `config` read-only;
+  - its harness's own sandbox state in `~/.local/share/agentux/sandbox/state/<harness>/`, with the CLI pointed there (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, XDG directories), so the host's CLI settings, hooks and MCP configuration are neither seen nor changed;
+  - the one credential file it shares with the host (Claude Code's `.credentials.json`, Codex's `auth.json`, OpenCode's `auth.json`);
+  - its install;
+  - a sandbox-only npm cache;
+  - a bus socket of its own that serves only its session's bus calls.
+
+It never sees the daemon's control socket, `/run/user` (D-Bus, keyring, SSH agent), the user's other files, or other harnesses' keys.
+
+**Network.** `outbound` is a network namespace of its own through pasta, with no route to the host's loopback.
+
+**Git.** It uses no user configuration, and makes unsigned commits with the host's identity.
+
+**What still gets through.** It can reach the LAN and the internet, and send out what it can read: the worktree and its own harness's login. That's why this phase is for workstations; production nodes wait for the allow-list proxy.
+
+**Extra paths.** A project can't give a sandbox more of the host. The machine (`/etc/agentux/sandbox.yaml`) or the user (`~/.config/agentux/sandbox.yaml`, which no sandbox can write) can, read-only: `read_only: [~/.cargo/registry]`. A path is refused, with a note in the run's log, if it:
+- doesn't exist or goes through a symlink;
+- is the home or `/`;
+- is, contains or is inside a credential or harness-state location (`~/.ssh`, `~/.gnupg`, keyrings, `~/.config/gh`, `~/.aws`, `~/.kube`, `~/.docker`, browser profiles, `~/.claude`, `~/.codex`, …).
+
+**Hooks in the worktree.** The run's log warns when the repository's `core.hooksPath` points into the worktree, where the agent can edit the hooks.
+
+**Failures.** A missing `bwrap` or `pasta` fails the session instead of running it unconfined. The TUI handoff opens in the same sandbox. Antigravity isn't supported in the sandbox until its paths are verified.
+
+**Checking it with your real agents.** `scripts/sandbox-real-harnesses.sh` runs each agent CLI you're signed in to in the sandbox, on a throwaway project and an `agentuxd` of its own (its own socket and database; your daemon and runs aren't touched). Each agent is asked to create a file in its worktree and to try writing one in `$HOME` and one in the project's main checkout. The script checks that the run recorded `agentIsolation` `bubblewrap/outbound`, that the session ran that harness and finished, that the file is in the worktree, and that nothing landed outside. Then it runs one harness again with `network: none`, which must fail with a message rather than hang. It needs `aux` (and `agentuxd`, or `aux daemon` stands in), `bwrap`, `pasta`, `git` and `jq`:
+
+```sh
+cargo build --release --locked --bin aux --bin agentuxd
+scripts/sandbox-real-harnesses.sh --bin target/release                # claude-code, codex, opencode
+scripts/sandbox-real-harnesses.sh --harness codex --harness antigravity --keep
+```
+
+Harnesses that aren't installed or signed in are skipped. It prints a PASS/FAIL/SKIP table per harness and check and exits non-zero on a FAIL. It runs the agents unattended (`--auto-approve-permissions`, inside the sandbox) and spends a little of your plan or API credit. It prints nothing from your environment or the CLIs' files. The logs go to a directory it names at the end; they hold the agents' replies and stderr, so review them before sharing. Your `~/.config/agentux` (preferences, tool catalog, `sandbox.yaml`) is left out unless you pass `--user-config`. CI runs the same script with `--fake`: scripted ACP agents and a throwaway home, through the real Bubblewrap and pasta.
+
+## Tool catalog (MCP servers, instructions and skills)
+
+Declare an MCP server once and every harness's sessions get it: Claude Code, Codex, OpenCode and Antigravity alike. agentuxd hands the servers to each session in ACP's `session/new`, next to the `agentux` bus, so there's no per-CLI configuration file to keep in sync. A run that falls back to another harness keeps its tools.
+
+The catalog has three layers, merged by name. A later layer replaces an entry of the same name:
+
+1. `/etc/agentux/tools.yaml`: the machine's (provisioning).
+2. `~/.config/agentux/tools.yaml`: the user's.
+3. The `tools` section of the project's `agentux.yaml`.
+
+```yaml
+mcp:                      # in agentux.yaml, under `tools:`
+  - name: github
+    command: github-mcp-server
+    args: [stdio]
+    env:
+      GITHUB_PERSONAL_ACCESS_TOKEN: { secret: GITHUB_PERSONAL_ACCESS_TOKEN }
+      GITHUB_TOOLSETS: repos,issues
+    harnesses: [claude-code, codex]   # optional: every harness when left out
+```
+
+An HTTP server (MCP's streamable HTTP transport) gives a `url` instead of a `command`: `https://`, or `http://` on this machine. Its `headers` can be values or secrets (`Authorization: { secret: LINEAR_TOKEN }`). ACP passes HTTP servers only to agents that declare `mcpCapabilities.http`, and a session whose harness doesn't support them says which ones it goes without. `aux tools add NAME --url URL [--header NAME=VALUE] [--secret-header NAME=SECRET]` adds one.
+
+Secrets are references. agentuxd looks each one up when a session starts, from its own environment, a systemd credential, or the desktop's secret service (`secret-tool store --label=NAME agentux-key NAME`). It passes the value to that server only. An entry whose secret isn't set is left out, and so is an entry that isn't for the session's harness. The run's log says which and why, never with a value. `aux tools [--project DIR] [--harness NAME]` shows the merged catalog and whether each secret is set. `aux tools add NAME --command CMD [--arg A]… [--env VAR=VALUE]… [--secret VAR=SECRET]… [--harness H]…` adds or replaces an entry in the user's catalog (`--file` for another one), `aux tools remove NAME` takes it out, and `aux tools test NAME` starts the server (or, for a `url` entry, reaches it over HTTP with its headers), initializes MCP and lists its tools.
+
+**Instructions.** The catalog's `instructions` are text that every harness's sessions get, like a `CLAUDE.md` or `AGENTS.md` shared by all of them:
+
+```yaml
+instructions:             # in agentux.yaml, under `tools:`
+  - name: house-style
+    text: |
+      Write commit messages in the imperative, in English.
+    harnesses: [codex]    # optional: every harness when left out
+```
+
+agentuxd adds them to the session prompt that comes before a session's first turn, under "Instructions from the AgentUX tool catalog", each under its name. Nothing is written into the vendors' own files, so a project's `CLAUDE.md` and `AGENTS.md` stay as the project wrote them, and a run that falls back to another harness gets the same instructions. A text is at most 16 KiB. `aux tools` and the cockpit's Tools section list the instructions with their size.
+
+**Skills** ([ADR 0026](https://github.com/agentux-os/agentux/blob/main/docs/adr/0026-tool-catalog-skills.md)) are Agent Skills directories (`SKILL.md` and its files), from a local `path` or a `git` repository pinned to a full commit (`rev`, optionally `subdir` and a `digest`):
+
+```yaml
+skills:
+  - name: pdf
+    git: https://github.com/anthropics/skills
+    rev: 0123456789abcdef0123456789abcdef01234567
+    subdir: skills/pdf
+    harnesses: [claude-code, codex]   # optional
+```
+
+The catalog validates them as the ADR says:
+- an Agent Skills name;
+- exactly one source;
+- no branch or tag names;
+- no password or token in a Git URL;
+- in a project's `agentux.yaml`, only relative paths inside the repository.
+
+Delivering skills to sessions comes next; for now `aux tools` lists them.
+
+**Locked entries.** In the machine catalog (`/etc/agentux/tools.yaml`), any entry (MCP server, instruction or skill) can carry `locked: true`. A user's or project's entry of the same name is then left out, and the run's log says so. `locked` anywhere else is a validation error, and `aux tools add` refuses a locked name.
+
 ## Crates
 
 A Cargo workspace. What exists today:
@@ -159,3 +275,18 @@ Linux is the target. The crate holding `aux` is named `aux-cli` because `aux` is
 ## License
 
 [Apache 2.0](LICENSE)
+
+## Runs with real agents
+
+`.github/workflows/real-harnesses.yml` runs the whole pipeline (plan,
+implement, gate, review, pull request) with Claude Code, Codex and
+Antigravity on a small sandbox project (`tests/e2e/`), on demand: it costs
+money on the vendors' APIs. A harness without credentials is skipped; the
+workflow's header lists the secrets each needs, and the optional sandbox
+repository where the run opens (and then closes) a draft pull request. The
+same script runs in CI with scripted agents, so its plumbing cannot rot:
+
+```sh
+AGENTUX_E2E_FAKE=1 sh tests/e2e/run-real.sh claude-code target/debug   # scripted
+sh tests/e2e/run-real.sh codex target/release                           # real, OPENAI_API_KEY set
+```

@@ -20,19 +20,25 @@ echo '{"jsonrpc":"2.0","id":1,"method":"runs.list"}' | socat - UNIX-CONNECT:$XDG
 |---|---|---|
 | `projects.register` | `{ path }` — absolute path inside a git repository | `Project` (idempotent per repository) |
 | `projects.list` | — | `Project[]` |
-| `runs.start` | `{ projectId, prompt?, issue?, title?, roles?, models? }` — `prompt` or `issue` required; `roles` maps role names to harness ids for this run, `models` role names to models | `Run` |
+| `projects.describe` | `{ projectId }` | `{ projectId, source, steps: [{ kind, role?, approve, checks?, loopTo?, loopLimit?, draft? }], roles: { [role]: { harness, model? } }, checks: [{ name, run }], budgetUsd?, permissions: { [role]: { allow?, ask?, deny?: category[] } } }`: what a run would do if started now, resolved like `runs.start` (the project's `agentux.yaml`, or `source: "default"`, the built-in pipeline with the user's preferred, usable harnesses); for reviewing a run before starting it |
+| `runs.start` | `{ projectId, prompt?, issue?, title?, roles?, models?, origin? }` — `prompt` or `issue` required; `roles` maps role names to harness ids for this run, `models` role names to models; `origin` (`{ organizationId, missionId, commandRunId, definitionVersion? }`) names the organization's mission run it belongs to when AgentUX Command starts it, and the run keeps it | `Run` |
 | `harnesses.test` | `{ harness, model? }` | `{ harness, ok, detail, seconds, limit }`: one short prompt, answered like a helper question (no tools); a usage limit in the answer is recorded |
 | `preferences.get` | none | `AgentPrefs`: the user's agent preferences; see [Agent preferences](#agent-preferences) |
 | `preferences.set` | `AgentPrefs` | `AgentPrefs`, as written to the file; an unknown harness or 0 minutes is `-32602` |
+| `tools.list` | `{ projectId? }` | `{ mcp: [{ name, source, command?, url?, harnesses?, env, headers, secrets: [{ name, set }] }], instructions: [{ name, source, harnesses?, chars, locked }], skills: [{ name, source, harnesses?, origin, rev?, digest?, locked }], notes }` (every `mcp` entry also has `locked`): the tool catalog sessions get (machine, user and, with `projectId`, the project's `agentux.yaml`), with variable and header names but never their values; `harnesses` absent means every harness, and an entry with a secret not `set` is left out of sessions |
 | `limits.list` | none | `HarnessLimit[]`: the usage limits in force; see [Usage limits](#usage-limits) |
 | `limits.clear` | `{ harness, model? }` — without `model`, every limit of the harness | `HarnessLimit[]` still in force; runs waiting for the harness go on |
 | `harnesses.list` | none | `[{ id, command, installed, signedIn, experimental, limits, version, usage: { todayUsd, weekUsd, weekSessions }, quota: [{ label, usedPercent, resetsAt, seenAt }] }]`: the built-in harnesses, whether each one's vendor program (`command`) is on the daemon's `PATH`, whether the user signed in to it (`null`: cannot tell), its `--version`, what its sessions cost, and its plan's usage windows where the harness's own files say (Codex) |
+| `harnesses.inventory_replace` | `{ harnesses }` | `number \| null`: trusted local gateway replaces Core's durable full inventory; a changed inventory emits one sequenced `harness.status` source event, while an unchanged inventory is a no-op |
 | `runs.list` | `{ projectId? }` | `Run[]`, newest first |
 | `runs.get` | `{ runId }` | `{ run: Run, attempts: StepAttempt[], requests: PermissionRequest[], sessions: Session[] }` |
 | `runs.cancel` | `{ runId }` | `Run` |
 | `runs.events` | `{ runId, sinceSeq?, limit? }` — `limit` defaults to 1000, at most 10000 | `{ events: Event[], more, headSeq }`: the run's stored events with `seq > sinceSeq`, oldest first; see [History](#history) |
+| `snapshots.source_capture` | `{ organizationId, nodeId }` | Atomic durable Core projection sources and the SQLite event head from one read transaction, plus explicit unavailable projection reasons; rejects a node ID that differs from persisted Core identity; this is an internal data-boundary primitive and does not claim complete AUXP checkpoint coverage |
+| `snapshots.materialize` | `{ organizationId, nodeId, checkpointId, snapshotId, capturedEventHead, createdAtMs, expiresAtMs, highWaterSequence, payload }` | Atomically persists immutable snapshot pages and their sequence binding; identical retries succeed and conflicting retries fail |
+| `snapshots.binding_get` | `{ organizationId, nodeId, checkpointId }` | Reads the immutable binding for restart recovery, or `null` if no checkpoint exists |
 | `sessions.list` | `{ runId? }` | `Session[]`, oldest first |
-| `sessions.prompt` | `{ sessionId, text }` | `{ session: Session, queued }` — the human's message to a live session; see [Talking to a session](#talking-to-a-session) |
+| `sessions.prompt` | `{ sessionId, text, interrupt? }` | `{ session: Session, queued, interrupted }` — the human's message to a live session, optionally interrupting its turn; see [Talking to a session](#talking-to-a-session) |
 | `requests.list` | `{ pending? }` — `true` for the approvals inbox | `PermissionRequest[]`, newest first |
 | `requests.approve` | `{ requestId, answer? }` — `answer` is required for `question` requests | `PermissionRequest` |
 | `requests.deny` | `{ requestId, answer? }` | `PermissionRequest` (the run fails, except for `permission` requests, where the agent is told no and goes on, and `question` requests, where the agent is told the human declined) |
@@ -95,6 +101,26 @@ Where the replay ends, the subscription gets one notification of its own, exactl
 
 `runs.events { runId, sinceSeq?, limit? }` returns a run's stored events (every kind: `session_event`s, `bus_message`s, run snapshots, logs...) in pages, without a subscription: `{ events, more, headSeq }`. While `more` is true, ask again with `sinceSeq` set to the last event's `seq`. `headSeq` is the newest `seq` in the whole log when the page was read; once `more` is false, `events.subscribe { runId, since: headSeq }` continues live without a gap or a duplicate. An unknown run is `-32001`.
 
+### Snapshot projection source ownership
+
+`snapshots.source_capture` returns durable node, harness, node-alert and business-projection records from the same SQLite read transaction as `capturedEventHead`. Node and alert state changes, harness inventory changes, and their event sequences are stored atomically; removals remain as tombstones. `snapshots.materialize` atomically stores immutable pages with the binding between that Core event head and the gateway's high-water sequence; `snapshots.binding_get` recovers the binding after a restart. The enrolled gateway now supplies node readiness and the complete harness inventory, but no concrete alert producer exists and business-projection producers remain unconnected. Checkpoint coverage is incomplete; consumers must not treat an unavailable source as an authoritative empty inventory.
+
+The intended owners are the artifact lifecycle producer, the typed task lifecycle producer, and the authenticated node gateway for Command lifecycle. The gateway writes safe Command lifecycle states through the local Core API into SQLite, scoped to its enrolled organization and published with the event sequence. It records no request parameters, credentials, or arbitrary operation results. `run.start` stores the stable Command run ID as an operation idempotency key so a retry can recover the Core-deduplicated run; other operations fail closed after an interrupted effect. Confirmed-command results remain in the local pending file until their `command.completed` event is durably committed to the gateway outbox. Command rows remain explicitly `unavailable` in `source_capture` until the lifecycle inventory has a complete restart/reconciliation path. Command-owned runs project their typed pull request as a run-scoped artifact in the same SQLite transaction as the run event; clearing it writes a tombstone. This covers pull requests only, so the artifact family stays `unavailable` until generic artifact lifecycle events have an authoritative producer. A task requires a run whose persisted `RunOrigin` belongs to that organization; an artifact may be organization-owned without a run, but any supplied run link must belong to the same organization. Local-only runs cannot be stored or captured. Command rows may omit `runId`; Protocol #17 requires `commandId`, `organizationId`, `status`, and non-empty `currentState`, while `method` is optional. Command parameters and credentials must never enter projection state.
+
+The proposed artifact owner, publication path, content verification, and
+snapshot gate are documented in [`artifacts.md`](artifacts.md), with its
+[design](superpowers/specs/2026-11-06-core-118-generic-artifacts-design.md)
+and [implementation sequence](superpowers/plans/2026-11-06-core-118-generic-artifacts.md).
+The current store persists projection metadata only; it does not yet store or
+serve generic artifact bytes.
+
+Snapshot capability remains disabled while any required source is unavailable.
+
+The proposed task lifecycle contract is documented in
+[`task-activity.md`](task-activity.md). Task projection remains unavailable
+until each enabled producer has a complete durable inventory and recovery
+path; the current pipeline step records alone do not satisfy that gate.
+
 | `kind` | Payload | When |
 |---|---|---|
 | `project` | `project: Project` | A project was registered |
@@ -104,8 +130,12 @@ Where the replay ends, the subscription gets one notification of its own, exactl
 | `log` | `text` | Check output, agent summaries, commits, notes such as a resume after restart |
 | `session` | `session: Session` | A session started or changed state or usage (full snapshot) |
 | `session_event` | `sessionId`, `event: SessionEvent` | Something happened in a session |
+| `node_status_changed` | `node: NodeState` | The enrolled gateway reported a node operational-state change (no `runId`) |
+| `node_alert_changed` | `alert: NodeAlertChange` | A Core-owned node alert changed or was removed (no `runId`) |
 | `bus_message` | `message: BusMessage` | Traffic on the run's agent bus (see [Agent bus](#agent-bus)) |
 | `limits` | `limits: HarnessLimit[]` | The usage limits in force changed (no `runId`) |
+| `harness_status` | `harnesses: HarnessInfo[]` | The complete local harness inventory changed (no `runId`) |
+| `harness_status` | `harnesses: HarnessInfo[]` | The complete local harness inventory changed (no `runId`) |
 
 Session events are stored in the event log like the others, so `events.subscribe` with `since: 0` replays a run's sessions. Agent message chunks are coalesced (up to about 4 KB, or 750 ms); reasoning chunks are not recorded; tool output and diff texts are cut at 16 KB.
 
@@ -316,6 +346,8 @@ notifications: true                # desktop notifications
 ### Talking to a session
 
 `sessions.prompt { sessionId, text }` sends `text`, as typed, to a live session as an extra ACP turn (`aux say <session-id> <text...>`). Like a bus wake, it is queued behind the turn in progress (a step's or a wake's) and any message queued before it; `queued` in the result says whether the session was in a turn. The message is recorded when it is accepted, as a `session_event` with `{ kind: "message", from: "human", text }` (it is not recorded again as a `user` prompt when it is sent). The turn's events are `session_event`s like a step's; its permission requests are `permission` requests of the run's current step. An empty `text` is `-32602`, an unknown session `-32001`, and a session that has ended (or whose run has finished) `-32002`. If the session ends before the message's turn, a `log` event says the message was not handled.
+
+**Interrupt and redirect.** With `interrupt: true` (`aux say --interrupt`), a session in a turn (`active`, or `waiting` on a permission request) does not wait: the daemon cancels the turn over ACP (a permission request it was waiting on is withdrawn) and, once the agent has stopped, sends `text` in the same session as the continuation of the same turn, so a step goes on from the correction instead of failing; the result says `interrupted: true`. The session's events show, in order, the interrupted turn, the human's message, a `system` message saying the agent continues from it, and the continuation. An agent that ignores the cancellation finishes its turn first and gets the message right after, like a queued one. A session that is not in a turn, is open in its TUI, or is between two turns of a step gets the message as without `interrupt` (`interrupted: false`).
 
 ### Terminal mode
 

@@ -14,6 +14,7 @@ Every `v*` release builds and verifies the cockpit RPMs for `x86_64` and `aarch6
 This repository holds two things, and the [AgentUX image](https://github.com/agentux-os/agentux-os) ships both:
 
 - **The cockpit** (`agentux-cockpit`, in [`cockpit/`](cockpit)): one desktop window over every coding agent CLI. Runs move across a board, sessions from Claude Code, Codex, OpenCode and Antigravity look the same, every approval lands in one inbox, and the agent bus shows agents talking to each other. Any session opens in its vendor's own TUI with one key. It talks only to `agentuxd` from [agentux-core](https://github.com/agentux-os/agentux-core). On AgentUX it starts at login; **Super+C** (Meta+C) brings it up, on Plasma and COSMIC.
+- **AgentUX Office** (`agentux-office`, in [`office/`](office)): a desktop window on the Office of an AgentUX Command server, for the Executive profile. See [AgentUX Office](#agentux-office).
 - **The Plasma overlay** (in [`plasma/`](plasma)): the AgentUX look for KDE Plasma 6, as system-wide defaults: global theme, wallpaper, login and lock screens, login splash, panel, shortcuts and cockpit autostart. Every user can override all of it in System Settings.
 
 See the cockpit in a minute, no Rust and no daemon needed (it plays scripted runs from a mock daemon):
@@ -29,6 +30,7 @@ The native window and a real daemon: [Developing the cockpit](#developing-the-co
 ## Contents
 
 - **Cockpit:** [Features](#cockpit) · [Help mascot](#help-mascot) · [Welcome wizard](#welcome-wizard) · [Developing the cockpit](#developing-the-cockpit) · [Running against a real daemon](#running-against-a-real-daemon) · [Layout of the code](#layout-of-the-code) · [Keyboard](#keyboard) · [Packaging](#packaging) · [Single instance and window identity](#single-instance-and-window-identity) · [WebKitGTK caveats](#webkitgtk-caveats) · [Not there yet](#not-there-yet)
+- **Office:** [AgentUX Office](#agentux-office)
 - **Desktop:** [Desktop configuration](#desktop-configuration) · [Image bundle contract](#image-bundle-contract) · [Not verified on a running Plasma session](#not-verified-on-a-running-plasma-session)
 - [Relevant ADRs](#relevant-adrs) · [License](#license)
 
@@ -37,12 +39,22 @@ The native window and a real daemon: [Developing the cockpit](#developing-the-co
 One interface on top of every coding agent CLI (Tauri app, talks only to `agentuxd`):
 
 - **Session view.** Messages, tool calls, diffs, plans and permission requests rendered the same way whatever the vendor. The harness's own TUI opens in an embedded terminal on the same session, without restarting it.
+  - **What it is doing.** A status line says, in one sentence, whether the session is working (and on which tool), waiting for you (with the request, and **Show** to jump to it), open in its terminal, idle, done or failed. It also says when agentuxd can't be reached: the panel then keeps the last state it saw and says so, and the composer waits for the connection.
+  - **Which activity.** A filter narrows the log to the **Tools** the agent ran, the **Approvals** that waited for you, the **Problems** (failed tools, turns that stalled or weren't handled) or its **Results** (file changes and the plan), each with a count. Approvals are answered where they appear, with their action and target. Opening one from the inbox goes to the session that asked and shows it there.
+  - **Interrupt and redirect.** While the agent works, **Ctrl+Enter** (or the interrupt button) stops its turn and it continues from your message, in the same session and step. **Enter** queues the message for after the turn.
 - **Run board.** Per project: planned, implementing, testing, in review, waiting for you, done.
+- **Guided New run.** For people who don't know agent or developer terms. Say what you want, what done looks like and what must not change. The cockpit then proposes a run from the project's own workflow (agentuxd's `projects.describe`): its steps, the agent for each role, the checks that gate it, where it waits for your approval, what agents must ask before doing, and its budget. You can edit everything, and nothing starts until you confirm. If an agent it needs isn't installed, isn't signed in or is at a limit, it says so and doesn't start. With the helper allowed to ask your agent, that one agent writes the run's instructions, and the dialog says so; otherwise they come from your answers. **Advanced** is the full form.
 - **Approvals inbox.** Every permission request and escalation from every agent in one queue, with one shortcut to approve.
 - **Agent bus feed.** Messages, review requests and handoffs between agents, grouped by exchange with their turn count; questions to you and your answers; turn limits and denied tools as warnings; wakes and sessions joining or leaving as quiet system lines.
 - **Spend.** Tokens and cost per run, project and vendor.
 - **Welcome to AgentUX.** A first-run wizard in its own window (see below).
 - **The penguin helper.** A help mascot in the sidebar's corner: a guided tour on first use, **What's this?** for any element, and **Ask the penguin** for questions about AgentUX (see [Help mascot](#help-mascot)).
+
+### The cockpit and AgentUX Command
+
+The cockpit is the workspace for **one computer**. It talks only to that machine's `agentuxd`, over its local socket. Runs, sessions, approvals and policy are this machine's, and the node policy and `agentux.yaml` stay authoritative: approving in the cockpit answers agentuxd's request, it doesn't bypass it. It shows no other machines, and when agentuxd is down it shows that, not a remote state.
+
+[AgentUX Command](https://github.com/agentux-os/agentux-command) is the workspace for **many machines**: missions across nodes, fleet health, tenants, and approvals for people who aren't at the node. A Workstation can report to Command too (the welcome wizard's **Command** step). The local view stays the same, and runs that Command started appear in it like any other. Both use the same words for activity (tools, approvals, problems, results), but neither is a window onto the other.
 
 ## Help mascot
 
@@ -113,6 +125,8 @@ npm run tauri dev
 
 **Settings** (`,`) holds everything the user sets: the agent preferences below, **API keys** (Anthropic, OpenAI, Google Gemini, OpenRouter) kept in the desktop's secret service under `agentux-key=<VARIABLE>` (`agentux-setup key`), which agentuxd hands to the agents that read them, the folder **Clone a repository** uses, the theme and the penguin, a way to Welcome & setup for Git and SSH, and what the cockpit runs against.
 
+**Updates.** When agentux-os has staged a new image in the background (`agentux-update.service`, `/var/lib/agentux/update-status.json`), the cockpit says "AgentUX vX.Y.Z is ready" with **Restart** and a link to the release notes, and sends one desktop notification per staged image; after the restart it says once what the machine now runs (`agentux-setup update-status`, `restart`, `notify`).
+
 **Agents** (`G`) shows every agent CLI in one place: installed, signed in, its version, what its sessions cost today and over 7 days, Codex's plan windows, and usage limits with **Limit lifted**. **Test** sends an agent a short prompt; **Sign in** and **Update** open a terminal with the vendor's own commands (`agentux-setup update-agent`). Its **Preferences** (in Settings) edit `~/.config/agentux/agents.yaml` through agentuxd: the order agents are picked and fall back in, an agent and model per role, what happens at a usage limit, when a stopped agent is given up on, and desktop notifications.
 
 Then click **New run** (or press `N`), enter a directory inside any git repository and a prompt. **Clone a repository** clones one first, into `~/src` (`agentux-setup clone`): GitHub's `owner/repo` (through `gh` when you signed in to it), or the https or SSH URL of any Git host. **Agents** picks the agent that plans, implements and reviews; **Automatic** uses the project's `agentux.yaml`, or else the agents you are signed in to (agentux-core's `harnesses.list`; older daemons do not show the choice). Agents at a usage limit say so there, until when, with **Limit lifted** for when you added credits or reset the limit on the vendor's site; meanwhile runs give their role to another agent, or wait on a **Usage limit** request in the inbox (**Retry now**, or the run goes on by itself at the reset). The run moves across the board, and the plan approval shows up in the approvals inbox (`A` to approve, `D` to deny); the open run's panel has **Cancel run**. `aux ps`, `aux approve <id>` and friends act on the same daemon, and the cockpit follows along.
@@ -180,3 +194,17 @@ The desktop entry sets neither, since both cost performance on GPUs that work; t
 - Terminal mode needs agentux-core with `terminals.*` (#11); with older daemons the toggle stays disabled. A terminal does not survive a reload of the window.
 - The daemon is reached over a Unix socket only, so on Windows the Tauri build always shows mock data.
 - Prices in the mock are illustrative.
+
+## AgentUX Office
+
+`agentux-office` (in [`office/`](office), RPM `agentux-office`, built and released with the cockpit) is a window on the Office of an AgentUX Command server: the floor, missions and approvals of an organization, served by Command at `<server>/office/` ([agentux-apps](https://github.com/agentux-os/agentux-apps)). Operators sign in with Command's own sign-in, in the window.
+
+- **Which server.** On first start a local page asks for the server's address. Office checks that it is a Command server (`GET /v1/instance`) before keeping it. HTTPS only; plain HTTP only on this machine. **Office → Change server…** brings the page back.
+- **Provisioning.** A machine can be given a default in `/etc/agentux/office.conf` (`server = https://command.example.com`). A choice made in the app wins over it, and `AGENTUX_OFFICE_SERVER` wins over both.
+- **Isolation.** The server's pages get no access to the app: the only capability is for Office's own local page. The window goes only to HTTPS pages (the server and its sign-in provider), and nowhere else (no `file:`, `data:` or plain HTTP).
+
+```sh
+cd office/src-tauri
+cargo test            # the address, instance and navigation rules
+cd .. && npm install && npx tauri dev
+```

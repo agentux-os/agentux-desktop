@@ -5,7 +5,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/getting-started.md",
     "repo": "agentux",
     "path": "docs/getting-started.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "cockpit",
@@ -13,7 +13,7 @@
     "url": "https://github.com/agentux-os/agentux-desktop/blob/main/README.md",
     "repo": "agentux-desktop",
     "path": "README.md",
-    "commit": "05934f8"
+    "commit": "b065840"
   },
   {
     "id": "core",
@@ -21,7 +21,7 @@
     "url": "https://github.com/agentux-os/agentux-core/blob/main/README.md",
     "repo": "agentux-core",
     "path": "README.md",
-    "commit": "82cc460"
+    "commit": "ffefb46"
   },
   {
     "id": "api",
@@ -29,7 +29,7 @@
     "url": "https://github.com/agentux-os/agentux-core/blob/main/docs/api.md",
     "repo": "agentux-core",
     "path": "docs/api.md",
-    "commit": "82cc460"
+    "commit": "ffefb46"
   },
   {
     "id": "os",
@@ -37,7 +37,7 @@
     "url": "https://github.com/agentux-os/agentux-os/blob/main/README.md",
     "repo": "agentux-os",
     "path": "README.md",
-    "commit": "e54ef07"
+    "commit": "fdb7ac2"
   },
   {
     "id": "adr-0001",
@@ -45,7 +45,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0001-linux-distribution-on-fedora-atomic.md",
     "repo": "agentux",
     "path": "docs/adr/0001-linux-distribution-on-fedora-atomic.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0002",
@@ -53,7 +53,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0002-harness-integration-via-acp.md",
     "repo": "agentux",
     "path": "docs/adr/0002-harness-integration-via-acp.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0003",
@@ -61,7 +61,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0003-workflow-engine.md",
     "repo": "agentux",
     "path": "docs/adr/0003-workflow-engine.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0004",
@@ -69,7 +69,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0004-unified-interface-and-agent-bus.md",
     "repo": "agentux",
     "path": "docs/adr/0004-unified-interface-and-agent-bus.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0005",
@@ -77,7 +77,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0005-agentux-yaml.md",
     "repo": "agentux",
     "path": "docs/adr/0005-agentux-yaml.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0006",
@@ -85,7 +85,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0006-rust-and-tauri.md",
     "repo": "agentux",
     "path": "docs/adr/0006-rust-and-tauri.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0007",
@@ -93,7 +93,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0007-terminal-mode-is-a-session-handoff.md",
     "repo": "agentux",
     "path": "docs/adr/0007-terminal-mode-is-a-session-handoff.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0008",
@@ -101,7 +101,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0008-releases-and-image-pinning.md",
     "repo": "agentux",
     "path": "docs/adr/0008-releases-and-image-pinning.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0009",
@@ -109,7 +109,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0009-container-isolation-for-checks.md",
     "repo": "agentux",
     "path": "docs/adr/0009-container-isolation-for-checks.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0010",
@@ -117,7 +117,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0010-image-variants-and-system-identity.md",
     "repo": "agentux",
     "path": "docs/adr/0010-image-variants-and-system-identity.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0011",
@@ -125,7 +125,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0011-release-channels-and-iso-distribution.md",
     "repo": "agentux",
     "path": "docs/adr/0011-release-channels-and-iso-distribution.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0012",
@@ -133,7 +133,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0012-system-version-and-release-identity.md",
     "repo": "agentux",
     "path": "docs/adr/0012-system-version-and-release-identity.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0013",
@@ -141,7 +141,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0013-first-run-wizard.md",
     "repo": "agentux",
     "path": "docs/adr/0013-first-run-wizard.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0014",
@@ -149,7 +149,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0014-installation-profiles-and-platform-services.md",
     "repo": "agentux",
     "path": "docs/adr/0014-installation-profiles-and-platform-services.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0015",
@@ -157,7 +157,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0015-organization-command-office-contract.md",
     "repo": "agentux",
     "path": "docs/adr/0015-organization-command-office-contract.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0017",
@@ -165,7 +165,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0017-help-mascot.md",
     "repo": "agentux",
     "path": "docs/adr/0017-help-mascot.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0018",
@@ -173,7 +173,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0018-retire-the-hyprland-variant.md",
     "repo": "agentux",
     "path": "docs/adr/0018-retire-the-hyprland-variant.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0019",
@@ -181,7 +181,7 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0019-updates-without-reinstalling.md",
     "repo": "agentux",
     "path": "docs/adr/0019-updates-without-reinstalling.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
   },
   {
     "id": "adr-0020",
@@ -189,6 +189,54 @@
     "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0020-command-workflows-without-temporal.md",
     "repo": "agentux",
     "path": "docs/adr/0020-command-workflows-without-temporal.md",
-    "commit": "37d74cf"
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0021",
+    "title": "ADR 0021: Tool permission policies per project and role",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0021-tool-permission-policies.md",
+    "repo": "agentux",
+    "path": "docs/adr/0021-tool-permission-policies.md",
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0022",
+    "title": "ADR 0022: Core executes locally; Command orchestrates organizations",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0022-core-command-responsibility-boundary.md",
+    "repo": "agentux",
+    "path": "docs/adr/0022-core-command-responsibility-boundary.md",
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0023",
+    "title": "ADR 0023: Agent sessions in a Bubblewrap sandbox",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0023-agent-session-sandbox.md",
+    "repo": "agentux",
+    "path": "docs/adr/0023-agent-session-sandbox.md",
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0024",
+    "title": "ADR 0024: Security boundaries for agent session sandboxes",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0024-agent-sandbox-security-boundaries.md",
+    "repo": "agentux",
+    "path": "docs/adr/0024-agent-sandbox-security-boundaries.md",
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0025",
+    "title": "ADR 0025: Speak A2A at AgentUX Command's edge",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0025-a2a-at-command-edge.md",
+    "repo": "agentux",
+    "path": "docs/adr/0025-a2a-at-command-edge.md",
+    "commit": "1082af3"
+  },
+  {
+    "id": "adr-0026",
+    "title": "ADR 0026: Tool-catalog skills are delivered per session, never into vendor directories",
+    "url": "https://github.com/agentux-os/agentux/blob/main/docs/adr/0026-tool-catalog-skills.md",
+    "repo": "agentux",
+    "path": "docs/adr/0026-tool-catalog-skills.md",
+    "commit": "1082af3"
   }
 ]
