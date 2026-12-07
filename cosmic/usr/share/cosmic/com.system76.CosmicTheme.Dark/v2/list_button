@@ -5,10 +5,10 @@
     selected: "#00000000",
     selected_text: "#C6F36BFF",
     focus: "#C6F36BFF",
-    divider: "#C0C0C033",
-    on: "#C0C0C0FF",
+    divider: "#FFFFFF33",
+    on: "#FFFFFFFF",
     disabled: "#00000000",
-    on_disabled: "#C0C0C0A6",
+    on_disabled: "#FFFFFFA6",
     border: "#BEBEBEFF",
     disabled_border: "#BEBEBE80",
 )
