@@ -104,7 +104,10 @@ function cutAt(md, name) {
 mkdirSync(out, { recursive: true });
 const sources = [];
 for (const page of PAGES) {
-  const commit = git(page.repo, "rev-parse", "--short", "origin/main").trim();
+  // The last commit that changed this page, not the repository's head: a
+  // commit elsewhere in the repository (this refresh included, for pages
+  // from agentux-desktop) leaves the page, and so this record, unchanged.
+  const commit = git(page.repo, "log", "-1", "--format=%h", "origin/main", "--", page.path).trim();
   let md = git(page.repo, "show", `origin/main:${page.path}`);
   if (page.sections) md = keepSections(md, page.sections);
   if (page.until) md = cutAt(md, page.until);
