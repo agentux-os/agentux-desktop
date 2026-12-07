@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
-# The libcosmic revision Fedora 44's cosmic-settings (epoch-1.11.0; theme.sh checks the versions match) is built
+# The libcosmic revision Fedora 44's cosmic-settings (epoch-1.12.0; theme.sh checks the versions match) is built
 # from, so the themes come out the way Fedora's own defaults were made.
-cosmic-config = { git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae", default-features = false, features = ["macro"] }
-cosmic-theme = { git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae", default-features = false }
+cosmic-config = { git = "https://github.com/pop-os/libcosmic", rev = "be7937d5c2495d002311709d0e68c3f8f845265a", default-features = false, features = ["macro"] }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", rev = "be7937d5c2495d002311709d0e68c3f8f845265a", default-features = false }

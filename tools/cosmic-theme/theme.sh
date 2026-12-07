@@ -29,7 +29,7 @@ dnf -q download --destdir "$work/rpm" cosmic-settings
 # The generator is pinned to the libcosmic revision of one COSMIC release
 # (Cargo.toml); a newer Fedora COSMIC may change the theme (COSMIC 1.10 moved
 # it to a v2 schema), so the two must move together.
-epoch=1.11.0
+epoch=1.12.0
 version=$(rpm -qp --qf '%{VERSION}' "$work"/rpm/cosmic-settings-*.rpm)
 [[ "$version" == "$epoch" ]] || {
     echo "::error::Fedora's cosmic-settings is $version, the theme generator is pinned to COSMIC $epoch: update its libcosmic revision (Cargo.toml) and epoch here, then run theme.sh --write"
