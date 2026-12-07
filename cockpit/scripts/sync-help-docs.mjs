@@ -101,6 +101,15 @@ function cutAt(md, name) {
   return i < 0 ? md : lines.slice(0, i).join("\n");
 }
 
+// A shallow clone has no history to find each page's last commit in: the
+// record would be the clone's one commit, and wrong.
+for (const repo of new Set(PAGES.map((page) => page.repo))) {
+  if (git(repo, "rev-parse", "--is-shallow-repository").trim() === "true") {
+    console.error(`${repo} is a shallow clone: fetch its full history (git fetch --unshallow) before syncing the help docs`);
+    process.exit(1);
+  }
+}
+
 mkdirSync(out, { recursive: true });
 const sources = [];
 for (const page of PAGES) {
