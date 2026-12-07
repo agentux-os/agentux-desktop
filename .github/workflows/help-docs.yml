@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: agentux-desktop
+          # Full history: each page records the last commit that changed it.
+          fetch-depth: 0
       - name: Clone the other repositories
         run: |
           for repo in agentux agentux-core agentux-os; do
